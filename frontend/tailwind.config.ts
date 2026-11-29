@@ -1,5 +1,6 @@
 import type { Config } from "tailwindcss";
 import { nextui } from "@nextui-org/react";
+import tailwindScrollbar from "tailwind-scrollbar";
 
 // SINGLE SOURCE OF TRUTH for the warm-neutral text/surface palette.
 // `warm`, `ink`, and `gray` (Tailwind's stock cool-gray, overridden) all
@@ -205,7 +206,7 @@ const config: Config = {
         },
       });
     },
-    require("tailwind-scrollbar"),
+    tailwindScrollbar,
     // NOTE: do NOT add @tailwindcss/aspect-ratio here. That plugin is
     // deprecated and DISABLES Tailwind's native aspect-* utilities
     // (aspect-square, aspect-[5/4], …), silently collapsing any element
