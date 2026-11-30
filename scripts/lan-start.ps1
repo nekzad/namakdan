@@ -101,12 +101,21 @@ $env:COOKIE_SECURE = 'auto'
 
 $backendPath = Join-Path $repoRoot 'backend'
 $frontendPath = Join-Path $repoRoot 'frontend'
+$listeningPorts = Get-NetTCPConnection -State Listen |
+    Where-Object { $_.LocalPort -in 8080, 3000 } |
+    Select-Object -ExpandProperty LocalPort -Unique
+if ($listeningPorts) {
+    $portList = ($listeningPorts | Sort-Object | ForEach-Object { "$_" }) -join ', '
+    throw "Cannot start LAN services: port(s) $portList are already in use. Stop the listening process(es) and retry."
+}
+
+$env:PORT = '8080'
 Start-Process -FilePath 'powershell.exe' `
     -WorkingDirectory $backendPath `
     -ArgumentList @('-NoExit', '-Command', 'go run .\cmd\app')
 Start-Process -FilePath 'powershell.exe' `
     -WorkingDirectory $frontendPath `
-    -ArgumentList @('-NoExit', '-Command', 'npm.cmd run dev -- --hostname 0.0.0.0')
+    -ArgumentList @('-NoExit', '-Command', 'Remove-Item Env:PORT; npm.cmd run dev -- --hostname 0.0.0.0 --port 3000')
 
 Write-Host "Phone URL: $($env:PUBLIC_URL)"
 
