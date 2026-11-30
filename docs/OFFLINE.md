@@ -6,38 +6,97 @@ This is LAN operation, not disconnected-device operation.
 
 ## Windows LAN setup (HTTP development mode)
 
-Use the PC's WiFi/LAN IPv4 address (for example `192.168.1.20`) and keep the
-backend out of production mode. Set these values in the environment of **both**
-processes, or in the `.env` loader used by your terminals:
+Run the LAN launcher from the repository root. It loads root `.env`, selects a
+private LAN IPv4 address (or accepts an explicit `-Ip`), sets the development
+URLs below, and opens separate backend and frontend PowerShell windows:
 
 ```powershell
-$env:ENV = "development"
-$env:PUBLIC_URL = "http://192.168.1.20:3000"
-$env:API_URL = "http://192.168.1.20:8080/api/v1"
-$env:INTERNAL_API_URL = "http://127.0.0.1:8080/api/v1"
-$env:ALLOWED_ORIGINS = "http://192.168.1.20:3000"
-$env:COOKIE_DOMAIN = ""
-$env:COOKIE_SECURE = "auto"
+.\scripts\lan-start.ps1
+.\scripts\lan-start.ps1 -Ip 192.168.1.20
 ```
 
-In the backend directory, run `go run .\cmd\app` (the API binds to all
-interfaces on port 8080 by default; `PORT` changes that port). In the frontend
-directory, run `npm.cmd run dev -- --hostname 0.0.0.0` (port 3000). The browser
-API URL must use the PC's LAN IP, not `localhost`; `INTERNAL_API_URL` is only
-for server-side Next.js calls from that same PC. Host-only cookies
-(`COOKIE_DOMAIN` empty) work across these ports. `COOKIE_SECURE=auto` follows
-HTTPS and retains Secure cookies in production; an explicit `false` is accepted
-only outside production.
+The launcher sets `ENV=development`, `PUBLIC_URL=http://<ip>:3000`,
+`API_URL=http://<ip>:8080/api/v1`,
+`INTERNAL_API_URL=http://127.0.0.1:8080/api/v1`,
+`ALLOWED_ORIGINS=http://<ip>:3000`, `COOKIE_DOMAIN=""`, and
+`COOKIE_SECURE=auto`. The backend binds to all interfaces on port 8080 by
+default; `PORT` changes that port. The frontend binds to `0.0.0.0` on port
+3000. Host-only cookies work across these ports.
 
-Allow inbound TCP 3000 and 8080 on the Windows **Private** firewall profile.
-Keep database port 5432 local; do not expose it to WiFi clients. Clients must be
-on the same LAN, and WiFi client isolation must be off.
+If Windows blocks access, open an Administrator PowerShell and run
+`.\scripts\lan-firewall.ps1`; undo those two Private-profile rules later with
+`.\scripts\lan-firewall.ps1 -Remove`. The script is not run automatically.
+Keep database port 5432 local; do not expose it to WiFi clients. The phone and
+PC must be on the same LAN, and WiFi client isolation must be off.
 
-To test, keep WiFi enabled but disconnect the router's WAN/internet. On a phone
-connected to that WiFi, open `http://192.168.1.20:3000/t/<table-code>`, load a
-menu, submit a cash/manual order, then sign in as staff and check the order.
-The browser's API requests should go to `192.168.1.20:8080`; ordering must not
-depend on an internet provider.
+The launcher queries PostgreSQL for the first active table (demo tables first)
+and prints its real `/t/<table-code>` URL. If no active table exists, it says
+so rather than inventing a code. `PUBLIC_URL` must already be the PC's LAN IP
+before generating table QR codes; otherwise the QR may point to localhost or
+an old address.
+
+## Database and demo setup on Windows
+
+The backend reads `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`,
+and `DB_SSLMODE`. Its defaults are `localhost`, `5432`, `namakdan`, empty
+password, `namakdan`, and `require`. Root `.env.example` uses
+`DB_HOST=postgres` for Docker Compose; for a PostgreSQL service installed on
+this same Windows PC, use `DB_HOST=localhost` in the real root `.env`. The
+backend gets the password only from `DB_PASSWORD`. This machine's current
+`.env` DB connection was checked: PostgreSQL TCP and credentialed query both
+succeeded, so PostgreSQL installation steps are not needed.
+
+For a fresh local database, start with `ADMIN_EMAIL` and `ADMIN_PASSWORD` set
+in root `.env` (choose a unique password meeting the backend's 12-character
+policy), and set:
+
+```dotenv
+DEMO_DATA=true
+```
+
+On the first backend boot, those admin values create the platform admin and
+`DEMO_DATA=true` seeds demo restaurants, menus, and tables. It is idempotent.
+The LAN launcher checks for a table after starting the backend. If the demo
+already exists and needs reseeding, use the backend PowerShell window launched
+by the script: stop the server with Ctrl+C, then run these commands (its
+environment was inherited from the launcher):
+
+```powershell
+go run .\cmd\app demo seed --owner-email $env:ADMIN_EMAIL
+go run .\cmd\app
+```
+
+To create an admin explicitly instead of using first-boot `ADMIN_EMAIL` and
+`ADMIN_PASSWORD`, run this in the backend window; the command reads the
+password from standard input:
+
+```powershell
+go run .\cmd\app admin create --email you@example.com --password-stdin
+```
+
+If `REGISTRATION_MODE=invite` and another operator needs to sign up, mint an
+invite from that same backend window (the code is printed once):
+
+```powershell
+go run .\cmd\app invite create --uses 1 --days 7 --name "Phone test"
+```
+
+If the launcher cannot find an active demo table, create/activate a table in
+the venue dashboard's Tables area and use its generated QR/table code. The app
+stores codes in PostgreSQL's `tables.table_code`; do not guess one.
+
+## Phone test checklist
+
+1. Turn the phone and PC VPNs off.
+2. Ensure Windows is using the **Private** firewall profile; run
+   `.\scripts\lan-firewall.ps1` as Administrator if needed.
+3. Turn router WiFi AP/client isolation off.
+4. From the repository root, run `.\scripts\lan-start.ps1` and note the phone
+   URL and table URL it prints.
+5. On the phone, open the printed `http://<LAN-IP>:3000/t/<table-code>` URL,
+   load the menu, and submit a cash order.
+6. Disconnect only the router's WAN/internet connection (leave WiFi running),
+   then repeat opening the table and submitting a cash order.
 
 ## Dependency audit and offline behavior
 
