@@ -312,12 +312,7 @@ export const MobileMenuItem: React.FC<MobileMenuItemProps> = ({
                 aria-label={t("accessibility.addItemToCart", {
                   name: item.name,
                 })}
-                onClick={(event) => {
-                  event.stopPropagation();
-                  if (onAddToCart) {
-                    onAddToCart();
-                  }
-                }}
+                onPress={() => onAddToCart?.()}
               >
                 <span className="text-sm">
                   <span className="sr-only">{item.name} </span>

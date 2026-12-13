@@ -7,7 +7,7 @@
   "scripts": {
     "copy-pdf-worker": "node scripts/copy-pdf-worker.mjs",
     "predev": "node scripts/copy-pdf-worker.mjs",
-    "dev": "next dev",
+    "dev": "next dev -H 0.0.0.0",
     "prebuild": "node scripts/copy-pdf-worker.mjs",
     "build": "NODE_OPTIONS=\"${NODE_OPTIONS:-} --max-old-space-size=4096 --no-network-family-autoselection\" next build",
     "typecheck": "rm -rf .next/types && NODE_OPTIONS=\"${NODE_OPTIONS:-} --max-old-space-size=4096\" tsc --noEmit",

@@ -15,7 +15,14 @@ jest.mock("../common/CurrencyConverter", () => ({
 
 jest.mock("@nextui-org/react", () => ({
   Button: ({ children, onPress, onClick, "aria-label": ariaLabel }: any) => (
-    <button type="button" onClick={onClick ?? onPress} aria-label={ariaLabel}>
+    <button
+      type="button"
+      onClick={() => {
+        if (onPress) onPress({});
+        else onClick?.({});
+      }}
+      aria-label={ariaLabel}
+    >
       {children}
     </button>
   ),
